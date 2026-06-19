@@ -1,6 +1,6 @@
 import {
-  Component, OnInit, OnDestroy, AfterViewChecked,
-  ViewChild, ElementRef, inject
+  Component, OnInit, OnDestroy,
+  ViewChild, ElementRef, ChangeDetectorRef, inject
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -25,7 +25,7 @@ interface SummaryRow {
   templateUrl: './compare-page.html',
   styleUrl: './compare-page.scss',
 })
-export class ComparePage implements OnInit, OnDestroy, AfterViewChecked {
+export class ComparePage implements OnInit, OnDestroy {
   @ViewChild('compareChart') chartRef!: ElementRef;
 
   days = 7;
@@ -35,10 +35,10 @@ export class ComparePage implements OnInit, OnDestroy, AfterViewChecked {
   summary: SummaryRow[] = [];
 
   private chart: Chart | null = null;
-  private pendingDraw: CompareResponse | null = null;
   private days$ = new Subject<number>();
   private destroy$ = new Subject<void>();
   private fxService = inject(FxService);
+  private cdr = inject(ChangeDetectorRef);
 
   private readonly COLORS: Record<string, string> = {
     MAD: '#d9a441', USD: '#8fa8bd', GBP: '#8fb389', JPY: '#c17c66',
@@ -53,7 +53,6 @@ export class ComparePage implements OnInit, OnDestroy, AfterViewChecked {
           this.loading = true;
           this.error = null;
           this.summary = [];
-          this.pendingDraw = null;
           this.chart?.destroy();
           this.chart = null;
           return this.fxService.compare(days);
@@ -65,7 +64,8 @@ export class ComparePage implements OnInit, OnDestroy, AfterViewChecked {
           this.loading = false;
           this.failedDevises = Object.keys(data).filter(d => !!data[d].error);
           this.summary = this.buildSummary(data);
-          this.pendingDraw = data;
+          this.cdr.detectChanges();
+          this.buildChart(data);
         },
         error: (err) => {
           this.loading = false;
@@ -74,14 +74,6 @@ export class ComparePage implements OnInit, OnDestroy, AfterViewChecked {
       });
 
     this.days$.next(this.days);
-  }
-
-  ngAfterViewChecked(): void {
-    if (this.pendingDraw && this.chartRef?.nativeElement) {
-      const data = this.pendingDraw;
-      this.pendingDraw = null;
-      this.buildChart(data);
-    }
   }
 
   ngOnDestroy(): void {

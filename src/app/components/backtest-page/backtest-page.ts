@@ -1,6 +1,6 @@
 import {
-  Component, OnInit, OnDestroy, AfterViewChecked,
-  ViewChild, ElementRef, inject
+  Component, OnInit, OnDestroy,
+  ViewChild, ElementRef, ChangeDetectorRef, inject
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -17,7 +17,7 @@ Chart.register(...registerables);
   templateUrl: './backtest-page.html',
   styleUrl: './backtest-page.scss',
 })
-export class BacktestPage implements OnInit, OnDestroy, AfterViewChecked {
+export class BacktestPage implements OnInit, OnDestroy {
   @ViewChild('backtestChart') chartRef!: ElementRef;
 
   devises = ['MAD', 'USD', 'GBP', 'JPY'];
@@ -27,20 +27,18 @@ export class BacktestPage implements OnInit, OnDestroy, AfterViewChecked {
   error: string | null = null;
 
   private chart: Chart | null = null;
-  private pendingDraw: BacktestResult | null = null;
   private load$ = new Subject<string>();
   private destroy$ = new Subject<void>();
   private fxService = inject(FxService);
+  private cdr = inject(ChangeDetectorRef);
 
   ngOnInit(): void {
-    // switchMap annule automatiquement la requête en cours si une nouvelle arrive
     this.load$
       .pipe(
         switchMap(devise => {
           this.loading = true;
           this.error = null;
           this.backtest = null;
-          this.pendingDraw = null;
           this.chart?.destroy();
           this.chart = null;
           return this.fxService.backtest(devise);
@@ -51,7 +49,10 @@ export class BacktestPage implements OnInit, OnDestroy, AfterViewChecked {
         next: (data) => {
           this.loading = false;
           this.backtest = data;
-          this.pendingDraw = data; // sera dessiné dans ngAfterViewChecked
+          // Force Angular à rendre le @if(backtest) → canvas dans le DOM
+          this.cdr.detectChanges();
+          // Canvas disponible maintenant
+          this.buildChart(data);
         },
         error: (err: HttpErrorResponse) => {
           this.loading = false;
@@ -60,16 +61,6 @@ export class BacktestPage implements OnInit, OnDestroy, AfterViewChecked {
       });
 
     this.load$.next(this.selectedDevise);
-  }
-
-  ngAfterViewChecked(): void {
-    // Dès que le canvas est dans le DOM (après que @if(backtest) ait rendu),
-    // on dessine le chart et on vide pendingDraw pour ne pas reboucler
-    if (this.pendingDraw && this.chartRef?.nativeElement) {
-      const data = this.pendingDraw;
-      this.pendingDraw = null;
-      this.buildChart(data);
-    }
   }
 
   ngOnDestroy(): void {

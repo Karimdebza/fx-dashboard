@@ -1,6 +1,6 @@
 import {
-  Component, OnInit, OnDestroy, AfterViewChecked,
-  ViewChild, ElementRef, inject
+  Component, OnInit, OnDestroy,
+  ViewChild, ElementRef, ChangeDetectorRef, inject
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -30,7 +30,7 @@ interface PredictRequest { devise: string; days: number; }
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
-export class Dashboard implements OnInit, OnDestroy, AfterViewChecked {
+export class Dashboard implements OnInit, OnDestroy {
   @ViewChild('chart') fxChartRef!: ElementRef;
 
   selectedPeriod = 60;
@@ -51,11 +51,11 @@ export class Dashboard implements OnInit, OnDestroy, AfterViewChecked {
   amount = 1000;
 
   private chart: Chart | null = null;
-  private pendingDraw: FxResponse | null = null;
   private lastData: FxResponse | null = null;
   private request$ = new Subject<PredictRequest>();
   private destroy$ = new Subject<void>();
   private fxService = inject(FxService);
+  private cdr = inject(ChangeDetectorRef);
 
   ngOnInit(): void {
     this.request$
@@ -74,7 +74,8 @@ export class Dashboard implements OnInit, OnDestroy, AfterViewChecked {
         next: (data) => {
           this.loading = false;
           this.processData(data);
-          this.pendingDraw = data;
+          this.cdr.detectChanges();
+          this.buildChart(data);
         },
         error: (err: HttpErrorResponse) => {
           const { message, kind } = extractErrorMessage(err);
@@ -85,14 +86,6 @@ export class Dashboard implements OnInit, OnDestroy, AfterViewChecked {
       });
 
     this.request$.next({ devise: this.selectedDevise, days: this.days });
-  }
-
-  ngAfterViewChecked(): void {
-    if (this.pendingDraw && this.fxChartRef?.nativeElement) {
-      const data = this.pendingDraw;
-      this.pendingDraw = null;
-      this.buildChart(data);
-    }
   }
 
   ngOnDestroy(): void {

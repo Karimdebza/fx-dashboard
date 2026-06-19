@@ -1,0 +1,48 @@
+.legend-chips {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.chip {
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid;
+  font-size: 0.7rem;
+  font-family: 'Space Mono', monospace;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.devise-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid;
+  font-size: 0.75rem;
+  font-family: 'Space Mono', monospace;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.mono {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.85rem;
+}
+
+.signal {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.72rem;
+  font-weight: 600;
+
+  &.bull { background: rgba(95,174,116,0.12); color: var(--green); }
+  &.bear { background: rgba(194,91,80,0.12); color: var(--red); }
+  &.neutral { background: rgba(139,138,141,0.1); color: var(--muted2); }
+}
+
+@media (max-width: 600px) {
+  .legend-chips { display: none; }
+}

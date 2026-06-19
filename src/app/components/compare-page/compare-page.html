@@ -1,0 +1,79 @@
+<div class="page">
+
+  <div class="page-header">
+    <div>
+      <h1>Comparaison multi-devises</h1>
+      <p>Performance relative normalisée — toutes les devises sur une même base (%).</p>
+    </div>
+    <div class="control-group">
+      <label>Prédiction : {{ days }} jours</label>
+      <input type="range" min="1" max="30" [(ngModel)]="days" (ngModelChange)="onDaysChange()"/>
+    </div>
+  </div>
+
+  @if (error) {
+    <div class="alert-banner error-banner">⚠️ {{ error }}</div>
+  }
+
+  @if (failedDevises.length) {
+    <div class="alert-banner">
+      ⚠️ {{ failedDevises.join(', ') }} indisponible{{ failedDevises.length > 1 ? 's' : '' }} pour le moment.
+    </div>
+  }
+
+  <div class="chart-card">
+    <div class="chart-header">
+      <h2>Performance relative — 3 mois + prédiction J+{{ days }}</h2>
+      <div class="legend-chips">
+        <span class="chip" style="border-color: #d9a441; color: #d9a441">MAD</span>
+        <span class="chip" style="border-color: #8fa8bd; color: #8fa8bd">USD</span>
+        <span class="chip" style="border-color: #8fb389; color: #8fb389">GBP</span>
+        <span class="chip" style="border-color: #c17c66; color: #c17c66">JPY</span>
+      </div>
+    </div>
+    @if (loading) {
+      <div class="skeleton skeleton-chart"></div>
+      <p class="loading-hint">Calcul des 4 devises — jusqu'à une minute la première fois.</p>
+    }
+    <canvas #compareChart [style.display]="loading ? 'none' : 'block'"></canvas>
+  </div>
+
+  @if (summary.length) {
+    <div class="table-card">
+      <h2>Résumé à J+{{ days }}</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Devise</th>
+            <th>Taux actuel</th>
+            <th>Prédit J+{{ days }}</th>
+            <th>Variation</th>
+            <th>Signal</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of summary; track row.devise) {
+            <tr>
+              <td>
+                <span class="devise-pill" [style.background]="row.color + '22'" [style.color]="row.color" [style.border-color]="row.color + '55'">
+                  {{ row.devise }}
+                </span>
+              </td>
+              <td class="mono">{{ row.current }}</td>
+              <td class="pred">{{ row.predicted }}</td>
+              <td [class.up]="row.change > 0" [class.down]="row.change < 0" class="mono">
+                {{ row.change > 0 ? '+' : '' }}{{ row.change | number:'1.2-2' }}%
+              </td>
+              <td>
+                <span class="signal" [class.bull]="row.change > 0" [class.bear]="row.change < 0" [class.neutral]="row.change === 0">
+                  {{ row.change > 0.3 ? '▲ Haussier' : row.change < -0.3 ? '▼ Baissier' : '— Stable' }}
+                </span>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+</div>

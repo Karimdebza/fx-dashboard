@@ -1,6 +1,10 @@
-import { Component, OnInit, ViewChild, ElementRef, OnDestroy } from '@angular/core';
+import {
+  Component, OnInit, OnDestroy, AfterViewChecked,
+  ViewChild, ElementRef, inject
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Subject, switchMap, takeUntil, debounceTime, distinctUntilChanged } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FxService } from '../../services/fx.service';
 import { FxResponse } from '../../interfaces/FxResponse';
@@ -10,12 +14,14 @@ Chart.register(...registerables);
 export type ErrorKind = 'validation' | 'rate-limit' | 'server' | 'network';
 
 function extractErrorMessage(err: any): { message: string; kind: ErrorKind } {
-  if (err?.name === 'TimeoutError') return { message: 'Serveur trop long à répondre. Réessaie.', kind: 'network' };
+  if (err?.name === 'TimeoutError') return { message: 'Serveur trop long à répondre.', kind: 'network' };
   if (err.status === 429) return { message: 'Trop de requêtes, réessaie dans une minute.', kind: 'rate-limit' };
   if (err.status === 0) return { message: 'Impossible de contacter le serveur.', kind: 'network' };
   if (err.status === 400) return { message: err.error?.error ?? 'Requête invalide.', kind: 'validation' };
-  return { message: err.error?.error ?? 'Erreur interne, réessaie plus tard.', kind: 'server' };
+  return { message: err.error?.error ?? 'Erreur interne.', kind: 'server' };
 }
+
+interface PredictRequest { devise: string; days: number; }
 
 @Component({
   selector: 'app-dashboard',
@@ -24,7 +30,7 @@ function extractErrorMessage(err: any): { message: string; kind: ErrorKind } {
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
-export class Dashboard implements OnInit, OnDestroy {
+export class Dashboard implements OnInit, OnDestroy, AfterViewChecked {
   @ViewChild('chart') fxChartRef!: ElementRef;
 
   selectedPeriod = 60;
@@ -43,47 +49,73 @@ export class Dashboard implements OnInit, OnDestroy {
   alertMessage: string | null = null;
   alertUp = true;
   amount = 1000;
+
   private chart: Chart | null = null;
+  private pendingDraw: FxResponse | null = null;
   private lastData: FxResponse | null = null;
+  private request$ = new Subject<PredictRequest>();
+  private destroy$ = new Subject<void>();
+  private fxService = inject(FxService);
 
-  constructor(private fxService: FxService) {}
+  ngOnInit(): void {
+    this.request$
+      .pipe(
+        debounceTime(350),
+        distinctUntilChanged((a, b) => a.devise === b.devise && a.days === b.days),
+        switchMap(({ devise, days }) => {
+          this.loading = true;
+          this.error = null;
+          this.errorKind = null;
+          return this.fxService.predict(devise, days);
+        }),
+        takeUntil(this.destroy$)
+      )
+      .subscribe({
+        next: (data) => {
+          this.loading = false;
+          this.processData(data);
+          this.pendingDraw = data;
+        },
+        error: (err: HttpErrorResponse) => {
+          const { message, kind } = extractErrorMessage(err);
+          this.error = message;
+          this.errorKind = kind;
+          this.loading = false;
+        },
+      });
 
-  ngOnInit(): void { this.loadData(); }
-  ngOnDestroy(): void { this.chart?.destroy(); }
-
-  selectDevise(devise: string) {
-    this.selectedDevise = devise;
-    this.loadData();
+    this.request$.next({ devise: this.selectedDevise, days: this.days });
   }
 
-  selectPeriod(value: number) {
+  ngAfterViewChecked(): void {
+    if (this.pendingDraw && this.fxChartRef?.nativeElement) {
+      const data = this.pendingDraw;
+      this.pendingDraw = null;
+      this.buildChart(data);
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
+    this.chart?.destroy();
+  }
+
+  selectDevise(devise: string): void {
+    this.selectedDevise = devise;
+    this.request$.next({ devise, days: this.days });
+  }
+
+  selectPeriod(value: number): void {
     this.selectedPeriod = value;
     if (this.lastData) this.buildChart(this.lastData);
   }
 
-  onDaysChange() { this.loadData(); }
-
-  loadData() {
-    this.loading = true;
-    this.error = null;
-    this.errorKind = null;
-
-    this.fxService.predict(this.selectedDevise, this.days).subscribe({
-      next: (data) => {
-        this.loading = false;
-        this.processData(data);
-        setTimeout(() => this.buildChart(data), 200);
-      },
-      error: (err: HttpErrorResponse) => {
-        const { message, kind } = extractErrorMessage(err);
-        this.error = message;
-        this.errorKind = kind;
-        this.loading = false;
-      }
-    });
+  onDaysChange(): void {
+    this.request$.next({ devise: this.selectedDevise, days: this.days });
   }
 
-  processData(data: FxResponse) {
+  private processData(data: FxResponse): void {
     this.lastData = data;
     this.currentRate = data.historic.at(-1) ?? null;
     this.lastPrediction = data.predictions.at(-1) ?? null;
@@ -97,12 +129,10 @@ export class Dashboard implements OnInit, OnDestroy {
     }));
     if (this.lastPrediction && this.currentRate) {
       const v = ((this.lastPrediction - this.currentRate) / this.currentRate) * 100;
-      if (Math.abs(v) >= 0.5) {
-        this.alertUp = v > 0;
-        this.alertMessage = `Tendance forte : ${v > 0 ? '+' : ''}${v.toFixed(2)}% sur ${this.days} jours`;
-      } else {
-        this.alertMessage = null;
-      }
+      this.alertMessage = Math.abs(v) >= 0.5
+        ? `Tendance forte : ${v > 0 ? '+' : ''}${v.toFixed(2)}% sur ${this.days} jours`
+        : null;
+      this.alertUp = v > 0;
     }
   }
 
@@ -111,13 +141,11 @@ export class Dashboard implements OnInit, OnDestroy {
     return ((this.lastPrediction - this.currentRate) / this.currentRate) * 100;
   }
 
-  buildChart(data: FxResponse) {
+  private buildChart(data: FxResponse): void {
     if (!this.fxChartRef?.nativeElement) return;
-    this.fxChartRef.nativeElement.style.display = 'block';
 
     const slicedDates = data.dates.slice(-this.selectedPeriod);
     const slicedVals = data.historic.slice(-this.selectedPeriod);
-    const labels = [...slicedDates, ...data.pred_dates];
     const pad = new Array(slicedDates.length).fill(null);
     const padPred = new Array(data.pred_dates.length).fill(null);
 
@@ -125,40 +153,29 @@ export class Dashboard implements OnInit, OnDestroy {
     this.chart = new Chart(this.fxChartRef.nativeElement, {
       type: 'line',
       data: {
-        labels,
+        labels: [...slicedDates, ...data.pred_dates],
         datasets: [
           {
             label: 'Historique',
             data: [...slicedVals.map(v => +v.toFixed(4)), ...padPred],
-            borderColor: '#b9b8b3',
-            borderWidth: 2,
-            pointRadius: 0,
-            tension: 0.3,
+            borderColor: '#b9b8b3', borderWidth: 2, pointRadius: 0, tension: 0.3,
           },
           {
             label: 'Prédiction',
             data: [...pad, ...data.predictions.map(v => +v.toFixed(4))],
-            borderColor: '#c9974f',
-            borderDash: [5, 5],
-            borderWidth: 2,
-            pointRadius: 4,
-            pointBackgroundColor: '#c9974f',
-            tension: 0.3,
+            borderColor: '#c9974f', borderDash: [5, 5], borderWidth: 2,
+            pointRadius: 4, pointBackgroundColor: '#c9974f', tension: 0.3,
           },
           {
             label: 'Max',
             data: [...pad, ...data.upper.map(v => +v.toFixed(4))],
-            borderColor: 'transparent',
-            backgroundColor: 'rgba(201,151,79,0.13)',
-            fill: '+1',
-            pointRadius: 0,
+            borderColor: 'transparent', backgroundColor: 'rgba(201,151,79,0.13)',
+            fill: '+1', pointRadius: 0,
           },
           {
             label: 'Min',
             data: [...pad, ...data.lower.map(v => +v.toFixed(4))],
-            borderColor: 'transparent',
-            fill: false,
-            pointRadius: 0,
+            borderColor: 'transparent', fill: false, pointRadius: 0,
           },
         ],
       },
@@ -166,16 +183,11 @@ export class Dashboard implements OnInit, OnDestroy {
         responsive: true,
         interaction: { mode: 'index', intersect: false },
         plugins: {
-          legend: {
-            labels: { color: '#8b8a8d', filter: (i) => !['Max', 'Min'].includes(i.text) },
-          },
+          legend: { labels: { color: '#8b8a8d', filter: (i) => !['Max', 'Min'].includes(i.text) } },
           tooltip: {
             backgroundColor: 'rgba(18,18,20,0.96)',
             borderColor: 'rgba(255,255,255,0.08)',
-            borderWidth: 1,
-            titleColor: '#f1efe8',
-            bodyColor: '#8b8a8d',
-            padding: 10,
+            borderWidth: 1, titleColor: '#f1efe8', bodyColor: '#8b8a8d', padding: 10,
           },
         },
         scales: {
@@ -186,7 +198,7 @@ export class Dashboard implements OnInit, OnDestroy {
     });
   }
 
-  exportCSV() {
+  exportCSV(): void {
     if (!this.predictions.length) return;
     const rows = this.predictions.map(p => `${p.date},${p.prediction},${p.lower},${p.upper}`);
     const csv = ['Date,Prédiction,Min (95%),Max (95%)', ...rows].join('\n');

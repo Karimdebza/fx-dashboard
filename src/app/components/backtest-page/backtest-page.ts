@@ -1,6 +1,10 @@
-import { Component, OnInit, ViewChild, ElementRef, OnDestroy } from '@angular/core';
+import {
+  Component, OnInit, OnDestroy, AfterViewChecked,
+  ViewChild, ElementRef, inject
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
+import { Subject, switchMap, takeUntil } from 'rxjs';
 import { FxService } from '../../services/fx.service';
 import { BacktestResult } from '../../interfaces/Backtest';
 import { Chart, registerables } from 'chart.js';
@@ -13,7 +17,7 @@ Chart.register(...registerables);
   templateUrl: './backtest-page.html',
   styleUrl: './backtest-page.scss',
 })
-export class BacktestPage implements OnInit, OnDestroy {
+export class BacktestPage implements OnInit, OnDestroy, AfterViewChecked {
   @ViewChild('backtestChart') chartRef!: ElementRef;
 
   devises = ['MAD', 'USD', 'GBP', 'JPY'];
@@ -21,53 +25,76 @@ export class BacktestPage implements OnInit, OnDestroy {
   backtest: BacktestResult | null = null;
   loading = false;
   error: string | null = null;
+
   private chart: Chart | null = null;
+  private pendingDraw: BacktestResult | null = null;
+  private load$ = new Subject<string>();
+  private destroy$ = new Subject<void>();
+  private fxService = inject(FxService);
 
-  constructor(private fxService: FxService) {}
+  ngOnInit(): void {
+    // switchMap annule automatiquement la requête en cours si une nouvelle arrive
+    this.load$
+      .pipe(
+        switchMap(devise => {
+          this.loading = true;
+          this.error = null;
+          this.backtest = null;
+          this.pendingDraw = null;
+          this.chart?.destroy();
+          this.chart = null;
+          return this.fxService.backtest(devise);
+        }),
+        takeUntil(this.destroy$)
+      )
+      .subscribe({
+        next: (data) => {
+          this.loading = false;
+          this.backtest = data;
+          this.pendingDraw = data; // sera dessiné dans ngAfterViewChecked
+        },
+        error: (err: HttpErrorResponse) => {
+          this.loading = false;
+          this.error = err.error?.error ?? 'Erreur lors du backtest.';
+        },
+      });
 
-  ngOnInit(): void { this.load(); }
-  ngOnDestroy(): void { this.chart?.destroy(); }
-
-  selectDevise(devise: string) {
-    this.selectedDevise = devise;
-    this.load();
+    this.load$.next(this.selectedDevise);
   }
 
-  load() {
-    this.loading = true;
-    this.error = null;
-    this.backtest = null;
+  ngAfterViewChecked(): void {
+    // Dès que le canvas est dans le DOM (après que @if(backtest) ait rendu),
+    // on dessine le chart et on vide pendingDraw pour ne pas reboucler
+    if (this.pendingDraw && this.chartRef?.nativeElement) {
+      const data = this.pendingDraw;
+      this.pendingDraw = null;
+      this.buildChart(data);
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
     this.chart?.destroy();
-
-    this.fxService.backtest(this.selectedDevise).subscribe({
-      next: (data) => {
-        this.backtest = data;
-        this.loading = false;
-        setTimeout(() => this.buildChart(data), 200);
-      },
-      error: (err: HttpErrorResponse) => {
-        this.error = err.error?.error ?? 'Erreur lors du backtest.';
-        this.loading = false;
-      },
-    });
   }
 
-  buildChart(data: BacktestResult) {
+  selectDevise(devise: string): void {
+    this.selectedDevise = devise;
+    this.load$.next(devise);
+  }
+
+  private buildChart(data: BacktestResult): void {
     if (!this.chartRef?.nativeElement) return;
     this.chart?.destroy();
-
-    const labels = data.details.map(d => d.date);
-    const actual = data.details.map(d => d.actual);
-    const predicted = data.details.map(d => d.predicted);
 
     this.chart = new Chart(this.chartRef.nativeElement, {
       type: 'line',
       data: {
-        labels,
+        labels: data.details.map(d => d.date),
         datasets: [
           {
             label: 'Réel',
-            data: actual,
+            data: data.details.map(d => d.actual),
             borderColor: '#b9b8b3',
             borderWidth: 2.5,
             pointRadius: 5,
@@ -76,7 +103,7 @@ export class BacktestPage implements OnInit, OnDestroy {
           },
           {
             label: 'Prédit',
-            data: predicted,
+            data: data.details.map(d => d.predicted),
             borderColor: '#c9974f',
             borderDash: [6, 4],
             borderWidth: 2.5,
@@ -116,8 +143,7 @@ export class BacktestPage implements OnInit, OnDestroy {
   }
 
   get mapeLabel(): string {
-    const c = this.mapeClass;
-    return c === 'good' ? 'Excellent' : c === 'medium' ? 'Acceptable' : 'Faible précision';
+    return { good: 'Excellent', medium: 'Acceptable', bad: 'Faible précision' }[this.mapeClass];
   }
 
   get mapeBarWidth(): string {

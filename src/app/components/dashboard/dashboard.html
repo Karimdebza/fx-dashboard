@@ -1,42 +1,35 @@
-<div class="dashboard">
+<div class="page">
 
-<div class="header">
-  <div class="header-left">
-    <h1> FX Predictor</h1>
-    <p>Prédiction du taux de change EUR → {{ selectedDevise }}</p>
-  </div>
-  <div class="live-badge">
-    <span class="dot"></span>
-    Live
-  </div>
-@if (alertMessage) {
-  <div class="alert-banner" [class.up]="alertUp" [class.down]="!alertUp">
-    <span class="alert-icon">{{ alertUp ? '🚀' : '⚠️' }}</span>
-    <span>{{ alertMessage }}</span>
-  </div>
-}
-</div>
+  @if (error) {
+    <div class="alert-banner error-banner"
+      [class.rate-limit]="errorKind === 'rate-limit'"
+      [class.network]="errorKind === 'network'"
+      [class.validation]="errorKind === 'validation'">
+      <span>{{ errorKind === 'rate-limit' ? '⏳' : errorKind === 'network' ? '⛔' : '⚠️' }}</span>
+      <span>{{ error }}</span>
+    </div>
+  }
+
+  @if (alertMessage) {
+    <div class="alert-banner" [class.up]="alertUp" [class.down]="!alertUp">
+      <span>{{ alertUp ? '▲' : '▼' }}</span>
+      <span>{{ alertMessage }}</span>
+    </div>
+  }
+
   <!-- Controls -->
   <div class="controls">
     <div class="control-group">
       <label>Devise</label>
       <div class="btn-group">
         @for (d of devises; track d) {
-          <button
-            [class.active]="d === selectedDevise"
-            (click)="selectDevise(d)">
-            {{ d }}
-          </button>
+          <button [class.active]="d === selectedDevise" (click)="selectDevise(d)">{{ d }}</button>
         }
       </div>
     </div>
-
     <div class="control-group">
       <label>Horizon : {{ days }} jours</label>
-      <input
-        type="range" min="1" max="30"
-        [(ngModel)]="days"
-        (ngModelChange)="onDaysChange()"/>
+      <input type="range" min="1" max="30" [(ngModel)]="days" (ngModelChange)="onDaysChange()"/>
     </div>
   </div>
 
@@ -46,125 +39,75 @@
       <div class="kpi-card">
         <span class="kpi-label">Taux actuel</span>
         <span class="kpi-value">{{ currentRate | number:'1.4-4' }}</span>
+        <span class="kpi-sub">EUR → {{ selectedDevise }}</span>
       </div>
       <div class="kpi-card">
         <span class="kpi-label">Tendance J+1</span>
         <span class="kpi-value" [class.up]="trendUp" [class.down]="!trendUp">{{ trend }}</span>
+        <span class="kpi-sub">{{ trendUp ? 'Hausse attendue' : 'Baisse attendue' }}</span>
       </div>
       <div class="kpi-card">
         <span class="kpi-label">Prédiction J+{{ days }}</span>
         <span class="kpi-value">{{ lastPrediction | number:'1.4-4' }}</span>
+        <span class="kpi-sub">Prophet ML</span>
+      </div>
+      <div class="kpi-card" [class.kpi-up]="variationPct > 0" [class.kpi-down]="variationPct < 0">
+        <span class="kpi-label">Variation</span>
+        <span class="kpi-value" [class.up]="variationPct > 0" [class.down]="variationPct < 0">
+          {{ variationPct > 0 ? '+' : '' }}{{ variationPct | number:'1.2-2' }}%
+        </span>
+        <span class="kpi-sub">sur {{ days }} jours</span>
       </div>
     </div>
   }
-<div class="chart-header">
-  <div class="chart-title-group">
-    <h2>{{ compareMode ? 'Comparaison multi-devises' : 'Historique + Prédiction' }}</h2>
-    @if (compareMode) {
-      <div class="devise-legend">
-        <span class="legend-dot" style="background:#6366f1"></span> MAD
-        <span class="legend-dot" style="background:#f59e0b"></span> USD
-        <span class="legend-dot" style="background:#10b981"></span> GBP
-        <span class="legend-dot" style="background:#ef4444"></span> JPY
-      </div>
-    }
-  </div>
- 
-  <div class="chart-controls">
-    <!-- Toggle compare -->
-    <button
-      class="compare-toggle"
-      [class.active]="compareMode"
-      (click)="toggleCompareMode()"
-      [title]="compareMode ? 'Vue simple' : 'Comparer les devises'">
-      {{ compareMode ? '📊 Vue simple' : '📈 Comparer' }}
-    </button>
- 
-    <!-- Période — masquée en mode compare car les devises ont des dates différentes -->
-    @if (!compareMode) {
+
+  <!-- Chart -->
+  <div class="chart-card">
+    <div class="chart-header">
+      <h2>Historique + Prédiction Prophet</h2>
       <div class="period-group">
         @for (p of periods; track p.label) {
-          <button
-            [class.active]="selectedPeriod === p.value"
-            (click)="selectPeriod(p.value)">
-            {{ p.label }}
-          </button>
+          <button [class.active]="selectedPeriod === p.value" (click)="selectPeriod(p.value)">{{ p.label }}</button>
         }
       </div>
+    </div>
+    @if (loading && !error) {
+      <div class="skeleton skeleton-chart"></div>
+      <p class="loading-hint">Entraînement Prophet en cours…</p>
     }
+    <canvas #chart [style.display]="(loading || error) ? 'none' : 'block'"></canvas>
   </div>
-</div>
- 
-<canvas #chart [style.display]="(loading || error || compareLoading) ? 'none' : 'block'"></canvas>
-<div class="converter-card">
-  <h2>💱 Convertisseur rapide</h2>
-  <div class="converter-row">
-    <div class="converter-input">
-      <span class="currency-label">EUR</span>
-      <input
-        type="number"
-        [(ngModel)]="amount"
-        min="0"
-        placeholder="1000"/>
-    </div>
-    <span class="arrow">→</span>
-    <div class="converter-result">
-      <span class="currency-label">{{ selectedDevise }}</span>
-      <span class="result-value">{{ convert() }}</span>
-    </div>
-  </div>
-</div>
 
-@if (backtest) {
-  <div class="backtest-card">
-    <h2>🎯 Fiabilité du modèle — Backtesting 7 jours</h2>
-    <div class="backtest-scores">
-      <div class="score-card">
-        <span class="score-label">MAE</span>
-        <span class="score-value">{{ backtest.mae }}</span>
-        <span class="score-sub">erreur absolue moyenne</span>
+  <!-- Converter -->
+  <div class="converter-card">
+    <h2>Convertisseur rapide</h2>
+    <div class="converter-row">
+      <div class="converter-input">
+        <span class="currency-label">EUR</span>
+        <input type="number" [(ngModel)]="amount" min="0" placeholder="1000"/>
       </div>
-      <div class="score-card" [class.good]="backtest.mape < 1.5" [class.medium]="backtest.mape >= 1.5 && backtest.mape < 3" [class.bad]="backtest.mape >= 3">
-        <span class="score-label">MAPE</span>
-        <span class="score-value">{{ backtest.mape }}%</span>
-        <span class="score-sub">{{ backtest.mape < 1.5 ? '✅ Bon' : backtest.mape < 3 ? '⚠️ Moyen' : '❌ Faible' }}</span>
+      <span class="arrow">→</span>
+      <div class="converter-result">
+        <span class="currency-label">{{ selectedDevise }}</span>
+        <span class="result-value">{{ convert() }}</span>
       </div>
     </div>
-
-    <table>
-      <thead>
-        <tr>
-          <th>Date</th>
-          <th>Réel</th>
-          <th>Prédit</th>
-          <th>Erreur</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (d of backtest.details; track d.date) {
-          <tr>
-            <td>{{ d.date }}</td>
-            <td>{{ d.actual }}</td>
-            <td class="pred">{{ d.predicted }}</td>
-            <td class="muted">{{ d.error }}</td>
-          </tr>
-        }
-      </tbody>
-    </table>
   </div>
-}
 
-  <!-- Table -->
+  <!-- Predictions table -->
   @if (predictions.length) {
     <div class="table-card">
-      <h2>Détail des prédictions</h2>
+      <div class="table-header">
+        <h2>Détail des prédictions</h2>
+        <button class="export-btn" (click)="exportCSV()">↓ CSV</button>
+      </div>
       <table>
         <thead>
           <tr>
             <th>Date</th>
             <th>Prédiction</th>
-            <th>Min</th>
-            <th>Max</th>
+            <th>Min (95%)</th>
+            <th>Max (95%)</th>
           </tr>
         </thead>
         <tbody>

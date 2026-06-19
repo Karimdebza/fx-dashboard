@@ -1,0 +1,47 @@
+.bg-decor {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(100px);
+  opacity: 0.1;
+  animation: drift 28s ease-in-out infinite alternate;
+}
+
+.blob-gold {
+  width: 36rem;
+  height: 36rem;
+  top: -12%;
+  left: -10%;
+  background: radial-gradient(circle, #c9974f, transparent 70%);
+}
+
+.blob-neutral {
+  width: 30rem;
+  height: 30rem;
+  bottom: -15%;
+  right: -8%;
+  background: radial-gradient(circle, #4a4a4d, transparent 70%);
+  animation-delay: -8s;
+}
+
+@keyframes drift {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(4%, 3%) scale(1.08); }
+}
+
+app-nav {
+  position: relative;
+  z-index: 10;
+}
+
+main {
+  position: relative;
+  z-index: 1;
+}

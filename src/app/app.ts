@@ -1,13 +1,11 @@
-import { Component, signal } from '@angular/core';
+import { Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { Dashboard } from "./components/dashboard/dashboard";
+import { Nav } from './components/nav/nav';
 
 @Component({
   selector: 'app-root',
-  imports: [ Dashboard],
+  imports: [RouterOutlet, Nav],
   templateUrl: './app.html',
-  styleUrl: './app.scss'
+  styleUrl: './app.scss',
 })
-export class App {
-  protected readonly title = signal('fx-dashboard');
-}
+export class App {}

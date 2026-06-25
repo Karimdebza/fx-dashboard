@@ -35,7 +35,7 @@ export class Dashboard implements OnInit, OnDestroy {
 
   selectedPeriod = 60;
   periods = [{ label: '1M', value: 30 }, { label: '3M', value: 90 }, { label: '6M', value: 180 }, { label: '1AN', value: 365 }];
-  devises = ['MAD', 'USD', 'GBP', 'JPY'];
+  devises = ['MAD', 'USD', 'GBP', 'JPY', 'VND'];
   selectedDevise = 'MAD';
   days = 5;
   loading = false;

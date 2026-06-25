@@ -20,7 +20,7 @@ Chart.register(...registerables);
 export class BacktestPage implements OnInit, OnDestroy {
   @ViewChild('backtestChart') chartRef!: ElementRef;
 
-  devises = ['MAD', 'USD', 'GBP', 'JPY'];
+  devises = ['MAD', 'USD', 'GBP', 'JPY', 'VND'];
   selectedDevise = 'MAD';
   backtest: BacktestResult | null = null;
   loading = false;

@@ -29,11 +29,12 @@
         <span class="chip" style="border-color: #8fa8bd; color: #8fa8bd">USD</span>
         <span class="chip" style="border-color: #8fb389; color: #8fb389">GBP</span>
         <span class="chip" style="border-color: #c17c66; color: #c17c66">JPY</span>
+        <span class="chip" style="border-color: #5bb5a2; color: #5bb5a2">VND</span>
       </div>
     </div>
     @if (loading) {
       <div class="skeleton skeleton-chart"></div>
-      <p class="loading-hint">Calcul des 4 devises — jusqu'à une minute la première fois.</p>
+      <p class="loading-hint">Calcul des 5 devises — jusqu'à une minute la première fois.</p>
     }
     <canvas #compareChart [style.display]="loading ? 'none' : 'block'"></canvas>
   </div>

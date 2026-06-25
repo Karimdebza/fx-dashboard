@@ -41,7 +41,7 @@ export class ComparePage implements OnInit, OnDestroy {
   private cdr = inject(ChangeDetectorRef);
 
   private readonly COLORS: Record<string, string> = {
-    MAD: '#d9a441', USD: '#8fa8bd', GBP: '#8fb389', JPY: '#c17c66',
+    MAD: '#d9a441', USD: '#8fa8bd', GBP: '#8fb389', JPY: '#c17c66', VND: '#5bb5a2',
   };
 
   ngOnInit(): void {

@@ -1,139 +1,77 @@
-# 📈 FX Predictor
-> Prédiction du taux de change EUR → MAD, USD, GBP, JPY alimentée par un modèle de machine learning (Prophet).
->
-><img width="667" height="834" alt="Capture d&#39;écran 2026-04-03 154002" src="https://github.com/user-attachments/assets/45c69ce7-f9e1-426c-948b-cea162b1e83e" />
 
+# FX Dashboard — Exchange Rate Visualization
 
-🔗 **[Live Demo](https://fx-dashboard-beta.vercel.app/)**
+> Angular 17 frontend for FX Predictor — visualizes EUR exchange rate history and ML-based forecasts for MAD, USD, GBP, JPY.
 
----
-
-## ✨ Fonctionnalités
-
-- 📊 **Graphe interactif** — historique 60 jours + prédiction avec intervalle de confiance
-- 🔄 **4 devises supportées** — MAD, USD, GBP, JPY
-- 🎚️ **Horizon configurable** — prédiction de 1 à 30 jours
-- 📉 **KPIs en temps réel** — taux actuel,🎯 Fiabilité : ██████████ 99.74%, prédiction finale
-- 📋 **Tableau de prédictions** — détail jour par jour avec min/max
+**[Live Demo →](https://fx-dashboard-beta.vercel.app)**
 
 ---
 
-## 🏗️ Architecture
+## Overview
+
+FX Dashboard is the frontend of the FX Predictor project. It connects to the [ai_predictor](https://github.com/Karimdebza/ai_predictor) Flask API and renders:
+
+- Historical exchange rates (365 days)
+- 5-day ML forecast with confidence interval
+- Currency selector (MAD, USD, GBP, JPY)
+- MAE score displayed as a reliability indicator
+
+---
+
+## Architecture
 
 ```
-┌─────────────────────┐        ┌──────────────────────┐
-│   Frontend Angular  │ ──────▶│   Backend Flask      │
-│   Vercel            │  HTTP  │   Render             │
-│                     │◀────── │                      │
-│  - Angular 17+      │  JSON  │  - Prophet (ML)      │
-│  - Chart.js         │        │  - Frankfurter API   │
-│  - TypeScript       │        │  - Cache modèles     │
-└─────────────────────┘        └──────────────────────┘
+ai_predictor API (Flask on Render)
+        ↓
+   Angular service (HttpClient)
+        ↓
+   Chart.js — line chart + forecast overlay
+        ↓
+   Vercel (static deployment)
 ```
 
 ---
 
-## 🧠 Fonctionnement du modèle
+## Features
 
-1. **Données** — récupération de l'historique EUR/devise via [Frankfurter API](https://frankfurter.dev) (365 derniers jours)
-2. **Features** — calcul de la moyenne mobile 7 jours (`ma7`) et de la volatilité (`volatility7`)
-3. **Modèle** — entraînement [Prophet](https://facebook.github.io/prophet/) avec saisonnalité hebdomadaire et annuelle
-4. **Cache** — le modèle est entraîné une seule fois par devise et mis en cache côté serveur
-5. **Prédiction** — génération des prédictions avec intervalle de confiance (yhat_lower / yhat_upper)
-
----
-
-## 🛠️ Stack technique
-
-| Couche | Technologie |
-|--------|-------------|
-| Frontend | Angular 17, TypeScript, Chart.js, SCSS |
-| Backend | Python, Flask, Flask-CORS |
-| ML | Prophet (Meta), Pandas |
-| Data | Frankfurter API (taux BCE) |
-| Déploiement Frontend | Vercel |
-| Déploiement Backend | Render |
+- **Multi-currency** — switch between MAD, USD, GBP, JPY with one click
+- **Forecast overlay** — predicted values rendered as a dashed line with shaded confidence interval
+- **MAE badge** — model reliability score displayed per currency
+- **Responsive** — works on desktop and mobile
 
 ---
 
-## 🚀 Lancer en local
+## Tech Stack
 
-### Backend
+| Layer | Technology |
+|---|---|
+| Framework | Angular 17 |
+| Charts | Chart.js |
+| Language | TypeScript |
+| HTTP | Angular HttpClient |
+| Deployment | Vercel |
+
+---
+
+## Local setup
 
 ```bash
-git clone https://github.com/Karimdebza/ai_predictor
-cd ai_predictor
-python -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-python app.py
-```
-
-L'API est disponible sur `http://localhost:5000`
-
-### Frontend
-
-```bash
-git clone https://github.com/Karimdebza/fx-dashboard
+git clone https://github.com/Karimdebza/fx-dashboard.git
 cd fx-dashboard
 npm install
 ng serve
 ```
 
-L'app est disponible sur `http://localhost:4200`
+App available at `http://localhost:4200`
+
+> Make sure the [ai_predictor](https://github.com/Karimdebza/ai_predictor) backend is running or point to the live Render URL in your environment config.
 
 ---
 
-## 📡 API Endpoints
+## Related
 
-| Endpoint | Méthode | Description |
-|----------|---------|-------------|
-| `/predict?devise=USD&days=5` | GET | Prédiction pour une devise |
-| `/health` | GET | Statut de l'API |
-
-**Exemple de réponse `/predict` :**
-```json
-{
-  "dates": ["2026-01-01", "..."],
-  "historic": [1.18, "..."],
-  "pred_dates": ["2026-04-04", "..."],
-  "predictions": [1.156, "..."],
-  "lower": [1.150, "..."],
-  "upper": [1.161, "..."]
-}
-```
-
----
-
-## 📁 Structure du projet
-
-```
-ai_predictor/          # Backend
-├── app.py             # Routes Flask + cache
-├── model.py           # Entraînement Prophet + prédiction
-├── data.py            # Récupération données Frankfurter
-└── requirements.txt
-
-fx-dashboard/          # Frontend
-├── src/
-│   ├── app/
-│   │   ├── components/dashboard/
-│   │   └── services/fx.service.ts
-│   └── environments/
-│       ├── environment.ts        # Dev
-│       └── environment.prod.ts   # Prod
-└── angular.json
-```
-
----
-
-## ⚠️ Limites connues
-
-- Le modèle Prophet est entraîné sur 365 jours de données — les prédictions long terme (> 15 jours) sont moins fiables
-- Les taux de change sont influencés par des facteurs macro-économiques non capturés par le modèle
-- Le cold start sur Render peut prendre ~30 secondes après inactivité
-
----
+- **Backend:** [ai_predictor](https://github.com/Karimdebza/ai_predictor) — Flask + Prophet ML API
+- **Live API:** [ai-predictor-sskw.onrender.com](https://ai-predictor-sskw.onrender.com)
 
 ## 👨‍💻 Auteur
 

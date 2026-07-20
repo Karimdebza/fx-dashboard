@@ -6,6 +6,7 @@ import { FxResponse } from '../interfaces/FxResponse';
 import { environment } from '../env/environment';
 import { BacktestResult } from '../interfaces/Backtest';
 import { CompareResponse } from '../interfaces/CompareResponse';
+import { AlertsResponse } from '../interfaces/NewsAlert';
 
 // Le premier entraînement Prophet d'une devise peut prendre plusieurs
 // dizaines de secondes ; /compare entraîne jusqu'à 4 devises. Un timeout
@@ -32,6 +33,11 @@ export class FxService {
 }
 compare(days: number): Observable<CompareResponse> {
   return this.http.get<CompareResponse>(`${this.apiUrl}/compare?days=${days}`)
+    .pipe(timeout(REQUEST_TIMEOUT_MS));
+}
+
+alerts(devise: string): Observable<AlertsResponse> {
+  return this.http.get<AlertsResponse>(`${this.apiUrl}/alerts?devise=${devise}`)
     .pipe(timeout(REQUEST_TIMEOUT_MS));
 }
 

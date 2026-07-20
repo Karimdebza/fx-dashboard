@@ -8,6 +8,7 @@ import { Subject, switchMap, takeUntil, debounceTime, distinctUntilChanged } fro
 import { HttpErrorResponse } from '@angular/common/http';
 import { FxService } from '../../services/fx.service';
 import { FxResponse } from '../../interfaces/FxResponse';
+import { NewsAlert } from '../../interfaces/NewsAlert';
 import { Chart, registerables } from 'chart.js';
 Chart.register(...registerables);
 
@@ -49,10 +50,12 @@ export class Dashboard implements OnInit, OnDestroy {
   alertMessage: string | null = null;
   alertUp = true;
   amount = 1000;
+  newsAlerts: NewsAlert[] = [];
 
   private chart: Chart | null = null;
   private lastData: FxResponse | null = null;
   private request$ = new Subject<PredictRequest>();
+  private devise$ = new Subject<string>();
   private destroy$ = new Subject<void>();
   private fxService = inject(FxService);
   private cdr = inject(ChangeDetectorRef);
@@ -86,6 +89,15 @@ export class Dashboard implements OnInit, OnDestroy {
       });
 
     this.request$.next({ devise: this.selectedDevise, days: this.days });
+
+    this.devise$
+      .pipe(distinctUntilChanged(), switchMap(devise => this.fxService.alerts(devise)), takeUntil(this.destroy$))
+      .subscribe({
+        next: (data) => { this.newsAlerts = data.alerts ?? []; this.cdr.detectChanges(); },
+        // Les alertes sont un bonus d'information : une erreur ici ne doit jamais gêner le dashboard principal.
+        error: () => { this.newsAlerts = []; },
+      });
+    this.devise$.next(this.selectedDevise);
   }
 
   ngOnDestroy(): void {
@@ -97,6 +109,7 @@ export class Dashboard implements OnInit, OnDestroy {
   selectDevise(devise: string): void {
     this.selectedDevise = devise;
     this.request$.next({ devise, days: this.days });
+    this.devise$.next(devise);
   }
 
   selectPeriod(value: number): void {

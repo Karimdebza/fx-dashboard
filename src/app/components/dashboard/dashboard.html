@@ -17,6 +17,18 @@
     </div>
   }
 
+  @if (newsAlerts.length) {
+    <div class="alert-banner news-banner">
+      <span>📰</span>
+      <div class="news-list">
+        <span class="news-title">Actualité récente pouvant affecter cette prédiction :</span>
+        @for (n of newsAlerts; track n.url) {
+          <a [href]="n.url" target="_blank" rel="noopener" class="news-item">{{ n.title }} <span class="news-source">— {{ n.source }}</span></a>
+        }
+      </div>
+    </div>
+  }
+
   <!-- Controls -->
   <div class="controls">
     <div class="control-group">

@@ -210,6 +210,16 @@ table {
   font-weight: 400;
 }
 
+.alert-context {
+  display: inline;
+  color: inherit;
+  opacity: 0.85;
+  font-weight: 400;
+  text-decoration: underline dotted;
+
+  &:hover { opacity: 1; }
+}
+
 .error-banner {
   background: rgba(194,91,80,0.1);
   border: 1px solid rgba(194,91,80,0.25);

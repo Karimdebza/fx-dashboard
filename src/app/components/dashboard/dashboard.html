@@ -13,7 +13,14 @@
   @if (alertMessage) {
     <div class="alert-banner" [class.up]="alertUp" [class.down]="!alertUp">
       <span>{{ alertUp ? '▲' : '▼' }}</span>
-      <span>{{ alertMessage }}</span>
+      <span>
+        {{ alertMessage }}
+        @if (newsAlerts.length) {
+          <a [href]="newsAlerts[0].url" target="_blank" rel="noopener" class="alert-context">
+            — contexte possible : {{ newsAlerts[0].title }}
+          </a>
+        }
+      </span>
     </div>
   }
 
